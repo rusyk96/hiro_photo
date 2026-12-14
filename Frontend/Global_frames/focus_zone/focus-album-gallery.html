@@ -21,12 +21,23 @@
     
     <div class="lightbox-content">
       <!-- 📸 Карточка-Полароид с паспарту -->
+            <!-- 📸 Карточка-Полароид с паспарту -->
       <div class="polaroid-card" id="polaroid-card">
         <div class="polaroid-frame">
           <img id="lightbox-img" src="" alt="Photo preview" />
+
+          <button
+            type="button"
+            class="btn-lightbox-download"
+            id="lightbox-download-btn"
+            aria-label="Скачать фото"
+            title="Скачать фото"
+          >
+            <img src="assets/img/icon/Download.svg" alt="" class="lightbox-download-icon" />
+          </button>
         </div>
         
-        <!-- Нижнее широкое поле полароида -->
+        <!-- Нижнее широкое поле полароида — в исходном виде -->
         <div class="polaroid-caption" id="polaroid-caption">
           <span id="polaroid-counter" class="caption-counter">#01 / 01</span>
           <!-- Динамическая подпись полароида (из polaroid.caption в JSON) -->
@@ -36,7 +47,6 @@
           </div>
         </div>
       </div>
-    </div>
-  </div>
 
 </main>
+

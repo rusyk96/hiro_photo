@@ -81,11 +81,87 @@
   transform: translateZ(0); /* Фикс для WebKit / Safari */
 }
 
+/* ==========================================================================
+   КНОПКА СКАЧИВАНИЯ В КАРТОЧКЕ ГАЛЕРЕИ (Справа снизу)
+   ========================================================================== */
+
+.gallery-download-btn {
+  position: absolute;
+  right: 12px;
+  bottom: 12px;
+  z-index: 9999;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: none;
+  border-radius: 10px;
+  background: rgba(18, 18, 18, 0.72);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  opacity: 0.85;
+  transition: opacity 0.2s ease, transform 0.15s ease, background-color 0.2s ease;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .gallery-download-btn {
+    opacity: 0;
+  }
+
+  .gallery-card:hover .gallery-download-btn,
+  .gallery-download-btn:focus-visible {
+    opacity: 1;
+  }
+}
+
+.gallery-download-btn:hover {
+  background: rgba(18, 18, 18, 0.92);
+  transform: scale(1.06);
+}
+
+.gallery-download-btn:active {
+  transform: scale(0.95);
+}
+
+.gallery-download-btn:disabled {
+  opacity: 0.45;
+  cursor: wait;
+}
+
+.gallery-download-icon {
+  position: static;
+  width: 18px;
+  height: 18px;
+  opacity: 1;
+  display: block;
+  pointer-events: none;
+}
+
+@media (max-width: 768px) {
+  .gallery-download-btn {
+    right: 8px;
+    bottom: 8px;
+    width: 32px;
+    height: 32px;
+    opacity: 0.9;
+  }
+
+  .gallery-download-icon {
+    width: 16px;
+    height: 16px;
+  }
+}
+
+
+
 /* 🎯 4. МАСКА СКУИРКЛА И РАСТР ФОТОГРАФИИ */
 /* 🎯 4. МАСКА СКУИРКЛА И РАСТР ФОТОГРАФИИ */
 .gallery-img,
-.gallery-card img {
-  position: absolute; /* Absolute позиционирование намертво привязывает фото к границам .gallery-card */
+.gallery-card > img {
+  position: absolute;
   inset: 0;
   z-index: 3;
   width: 100%;
@@ -100,11 +176,12 @@
   mask-image: paint(superellipse);
   border-radius: 16px; 
 }
-/* Финальное состояние проявки растра */
+
 .gallery-img.is-loaded,
-.gallery-card img.is-loaded {
+.gallery-card > img.is-loaded {
   opacity: 1;
 }
+
 
 /* 🎯 5. KEYFRAMES АНИМАЦИЙ */
 
