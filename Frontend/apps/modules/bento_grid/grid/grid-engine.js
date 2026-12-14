@@ -14,46 +14,146 @@ export class GridEngine {
   }
 
   /**
-   * 🧱 Генерирует массив готовых HTML-рядов для альбома
+   * Создаёт сессию пошагового рендера батчами (например, по 20 карточек)
+   */
+  createSession(items = [], isMobile = false) {
+    return {
+      items,
+      isMobile,
+      cursor: 0,
+      done: items.length === 0,
+      isFirstRow: true,
+      lastPreset: null,
+      currentSeed: this.initialSeed,
+      landscapes: [],
+      portraits: []
+    };
+  }
+
+  /**
+   * Рендерит следующую пачку карточек (по умолчанию 20 шт.)
+   * @returns {{ html: string, done: boolean, count: number }}
+   */
+  renderBatch(session, batchSize = 20) {
+    if (!session || session.done) {
+      return { html: '', done: true, count: 0 };
+    }
+
+    const start = session.cursor;
+    const end = Math.min(start + batchSize, session.items.length);
+    const slice = session.items.slice(start, end);
+    session.cursor = end;
+
+    if (slice.length === 0) {
+      session.done = true;
+      return { html: '', done: true, count: 0 };
+    }
+
+    // Докидываем новую порцию кадров в локальные очереди сессии
+    for (let i = 0; i < slice.length; i++) {
+      const entry = { ...slice[i], originalIndex: start + i };
+      if (entry.isPortrait) {
+        session.portraits.push(entry);
+      } else {
+        session.landscapes.push(entry);
+      }
+    }
+
+    const prevSeed = this.currentSeed;
+    const prevPreset = this.lastPreset;
+
+    this.currentSeed = session.currentSeed;
+    this.lastPreset = session.lastPreset;
+
+    const rowsHtml = [];
+    const isLastBatch = session.cursor >= session.items.length;
+
+    while (session.landscapes.length > 0 || session.portraits.length > 0) {
+      const beforeCount = session.landscapes.length + session.portraits.length;
+      const rowHtml = this._buildNextRow(
+        session.landscapes,
+        session.portraits,
+        session.isMobile,
+        session.isFirstRow,
+        isLastBatch
+      );
+
+      if (!rowHtml) break;
+      rowsHtml.push(rowHtml);
+      session.isFirstRow = false;
+
+      const afterCount = session.landscapes.length + session.portraits.length;
+      if (afterCount >= beforeCount) break; // Защита от зацикливания, если пресет не забрал элементы
+    }
+
+    session.currentSeed = this.currentSeed;
+    session.lastPreset = this.lastPreset;
+
+    this.currentSeed = prevSeed;
+    this.lastPreset = prevPreset;
+
+    session.done =
+      isLastBatch &&
+      session.landscapes.length === 0 &&
+      session.portraits.length === 0;
+
+    return {
+      html: rowsHtml.join(''),
+      done: session.done,
+      count: slice.length
+    };
+  }
+
+  /**
+   * Полный рендер всех элементов за один проход
    */
   generateFullGrid(items, isMobile = false) {
-    // Сбрасываем состояния перед каждой генерацией
     this.currentSeed = this.initialSeed;
     this.lastPreset = null;
 
     const landscapes = items
       .map((item, originalIndex) => ({ ...item, originalIndex }))
-      .filter(item => !item.isPortrait);
+      .filter((item) => !item.isPortrait);
 
     const portraits = items
       .map((item, originalIndex) => ({ ...item, originalIndex }))
-      .filter(item => item.isPortrait);
+      .filter((item) => item.isPortrait);
 
     const rowsHtml = [];
     let isFirstRow = true;
 
     while (landscapes.length > 0 || portraits.length > 0) {
-      const rowHtml = this._buildNextRow(landscapes, portraits, isMobile, isFirstRow);
-      
+      const beforeCount = landscapes.length + portraits.length;
+      const rowHtml = this._buildNextRow(
+        landscapes,
+        portraits,
+        isMobile,
+        isFirstRow,
+        true
+      );
+
       if (!rowHtml) break;
       rowsHtml.push(rowHtml);
       isFirstRow = false;
+
+      const afterCount = landscapes.length + portraits.length;
+      if (afterCount >= beforeCount) break;
     }
 
     return rowsHtml.join('');
   }
 
-  _buildNextRow(landscapes, portraits, isMobile, isFirstRow) {
+  _buildNextRow(landscapes, portraits, isMobile, isFirstRow, allowTail) {
     const total = landscapes.length + portraits.length;
     if (total === 0) return null;
 
-    // Рендер Главного Hero-кадра
+    // Главный Hero-кадр на самом первом ряду
     if (isFirstRow && landscapes.length > 0) {
       if (!portraits.length || landscapes[0].originalIndex < portraits[0].originalIndex) {
         const hero = landscapes.splice(0, 1)[0];
         const modeClass = isMobile ? 'mode-mobile' : 'mode-desktop';
         const spanAttr = isMobile ? '' : 'style="grid-column: span 12;"';
-        
+
         return `
           <div class="bento-atom-grid ${modeClass} mode-hero">
             <div class="atom-hl" ${spanAttr}>${createCardHtml(hero)}</div>
@@ -61,19 +161,17 @@ export class GridEngine {
       }
     }
 
-    // Выбор пресета
     const presetsMap = isMobile ? MOBILE_PRESETS : DESKTOP_PRESETS;
-    const available = isMobile 
+    const available = isMobile
       ? BentoSelector.getAvailableMobile(landscapes.length, portraits.length)
       : BentoSelector.getAvailableDesktop(landscapes.length, portraits.length);
 
     let candidates = available;
     if (candidates.length > 1 && this.lastPreset) {
-      candidates = candidates.filter(p => p !== this.lastPreset);
+      candidates = candidates.filter((p) => p !== this.lastPreset);
     }
 
     if (candidates.length > 0) {
-      // 🚀 Замена Math.random() на детерминированный выбор
       const selectedIndex = this._nextRandomInt(candidates.length);
       const selected = candidates[selectedIndex];
 
@@ -81,35 +179,37 @@ export class GridEngine {
       return presetsMap[selected](landscapes, portraits);
     }
 
-    // Рендер нераспределенного остатка (Tail)
-    return this._renderTail(landscapes, portraits);
+    // Остаток добираем в tail только в финальном батче, чтобы не резать неполные ряды посреди скролла
+    if (allowTail) {
+      return this._renderTail(landscapes, portraits);
+    }
+
+    return null;
   }
 
-_renderTail(landscapes, portraits) {
-    const remain = [...landscapes, ...portraits].sort((a, b) => a.originalIndex - b.originalIndex);
+  _renderTail(landscapes, portraits) {
+    const remain = [...landscapes, ...portraits].sort(
+      (a, b) => a.originalIndex - b.originalIndex
+    );
     landscapes.length = 0;
     portraits.length = 0;
 
     if (remain.length === 0) return null;
 
-    // Генерируем адаптивные слоты под остаток
-    const cards = remain.map(item => {
-      // Для альбомных кадрируем на 6 колонок (50% ширины), для портретных — 3/4 колонки
-      const colSpanStyle = item.isPortrait ? 'grid-column: span 3;' : 'grid-column: span 6;';
-      const spanClass = item.isPortrait ? 'atom-vs' : 'atom-hl';
-      
-      return `<div class="${spanClass}" style="${colSpanStyle}">${createCardHtml(item)}</div>`;
-    }).join('');
+    const cards = remain
+      .map((item) => {
+        const colSpanStyle = item.isPortrait
+          ? 'grid-column: span 3;'
+          : 'grid-column: span 6;';
+        const spanClass = item.isPortrait ? 'atom-vs' : 'atom-hl';
 
-    // Добавляем режим `mode-tail` с принудительным заполнением пустот
+        return `<div class="${spanClass}" style="${colSpanStyle}">${createCardHtml(item)}</div>`;
+      })
+      .join('');
+
     return `<div class="bento-atom-grid mode-tail" style="grid-auto-flow: dense;">${cards}</div>`;
   }
 
-  // 🎯 ВСПОМОГАТЕЛЬНЫЕ МЕТОДЫ ДЕТЕРМИНИРОВАННОГО PRNG
-
-  /**
-   * Преобразует строковый ID альбома в числовой сид
-   */
   _hashString(str) {
     let hash = 0;
     for (let i = 0; i < str.length; i++) {
@@ -119,14 +219,9 @@ _renderTail(landscapes, portraits) {
     return Math.abs(hash) || 12345;
   }
 
-  /**
-   * Линейный конгруэнтный генератор (LCG)
-   * Возвращает случайное целое число в диапазоне [0, max - 1]
-   */
   _nextRandomInt(max) {
     if (max <= 1) return 0;
-    
-    // Константы LCG (Numerical Recipes)
+
     this.currentSeed = (1664525 * this.currentSeed + 1013904223) % 4294967296;
     return Math.floor((this.currentSeed / 4294967296) * max);
   }
