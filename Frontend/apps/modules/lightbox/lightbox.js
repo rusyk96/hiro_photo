@@ -20,6 +20,18 @@ function getValidPhotoUrl(photoData) {
 }
 
 /**
+ * 📥 Привязываем актуальный кадр и индекс к кнопке скачивания в лайтбоксе
+ */
+function syncLightboxDownloadButton(photoData, index, fullImgUrl) {
+  const downloadBtn = document.getElementById('lightbox-download-btn');
+  if (!downloadBtn) return;
+
+  downloadBtn.dataset.downloadUrl = fullImgUrl || getValidPhotoUrl(photoData);
+  downloadBtn.dataset.downloadIndex = String(index);
+  downloadBtn.setAttribute('aria-label', `Скачать кадр ${index + 1}`);
+}
+
+/**
  * 🔢 Достаем номер кадра из JSON (из имени файла "-1.webp" или поля frame)
  */
 function getFrameNumber(photoData, index, totalCount) {
@@ -62,6 +74,7 @@ export function openLightbox(index) {
   }
 
   const fullImgUrl = getValidPhotoUrl(photoData);
+  syncLightboxDownloadButton(photoData, index, fullImgUrl);
 
   if (lightbox && polaroidCard) {
     lightbox.classList.add('active');
@@ -99,14 +112,15 @@ function updateLightboxImage() {
     counterElement.textContent = getFrameNumber(photoData, currentIndex, photosArray.length);
   }
 
+  const fullImgUrl = getValidPhotoUrl(photoData);
+  syncLightboxDownloadButton(photoData, currentIndex, fullImgUrl);
+
   imgElement.classList.remove('developed');
   imgElement.style.opacity = '0';
   
   polaroidCard.classList.remove('landscape', 'portrait');
   const cardType = photoData.type === 'portrait' ? 'portrait' : 'landscape';
   polaroidCard.classList.add(cardType);
-
-  const fullImgUrl = getValidPhotoUrl(photoData);
 
   const loader = new Image();
   loader.onload = () => {
@@ -136,6 +150,23 @@ export function initLightboxEvents() {
     onNext: nextSlide,
     onPrev: prevSlide
   });
+
+  const downloadBtn = document.getElementById('lightbox-download-btn');
+  if (downloadBtn && !downloadBtn.dataset.downloadBound) {
+    downloadBtn.dataset.downloadBound = 'true';
+    downloadBtn.addEventListener('click', (event) => {
+      event.stopPropagation();
+
+      const photosArray = getPhotos();
+      const currentIndex = Number(downloadBtn.dataset.downloadIndex ?? getCurrentIndex());
+      const photoData = photosArray[currentIndex];
+      const targetUrl = downloadBtn.dataset.downloadUrl || getValidPhotoUrl(photoData);
+
+      if (targetUrl && typeof window.downloadCardAsJpg === 'function') {
+        window.downloadCardAsJpg(downloadBtn, targetUrl, currentIndex);
+      }
+    });
+  }
 }
 
 window.openLightbox = openLightbox;
