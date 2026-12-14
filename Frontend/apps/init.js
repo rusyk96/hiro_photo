@@ -3,10 +3,11 @@
 import { includeComponent } from './modules/api.js';
 import { initRouter, initNavigationListeners } from './modules/router.js';
 import { loadStyles } from './modules/resolver.js';
-
-
+import { VramMonitor } from './modules/vram-hud.js';
 
 export async function bootstrapApp() {
+  let vramMonitor = null;
+
   try {
     // 1. Первым делом загружаем ключевые стили ДО рендера HTML-дерева!
     await loadStyles([
@@ -26,6 +27,9 @@ export async function bootstrapApp() {
     // 3. Запускаем роутер для заполнения фокус-зоны
     await initRouter();
 
+    // Поднимаем dev-HUD, когда базовый каркас и контент уже на месте
+    vramMonitor = new VramMonitor();
+
     // 4. Вешаем события
     initNavigationListeners();
   } catch (error) {
@@ -33,4 +37,5 @@ export async function bootstrapApp() {
   }
 
   document.body.classList.add('ready');
+  return vramMonitor;
 }
