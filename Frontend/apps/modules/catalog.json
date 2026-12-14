@@ -34,6 +34,14 @@
     "subtitle" : "Фестиваль — концерт",
     "title" : "Моя волна",
     "category": "concert"  
-  }
-
+  },
+  {
+    "hero_url" : "https://raw.githubusercontent.com/rusyk96/idol_festt/main/webp_thumb/idol_fest_1734.webp",
+    "id" : "idol_fest",
+    "manifest_url" : "https://raw.githubusercontent.com/rusyk96/idol_festt/main/manifest.json",
+    "status" : "active",
+    "subtitle" : "Фестиваль",
+    "title" : "IDOL FEST",
+    "category": "festival"
+}
 ]
