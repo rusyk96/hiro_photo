@@ -5,7 +5,27 @@ import { setLightboxPhotos, initLightboxEvents } from '../lightbox/lightbox.js';
 import { initChunkVirtualizer } from '../virtualizer.js';
 import { GridEngine } from './grid/grid-engine.js';
 
+const BATCH_SIZE = 20;
+
 let cachedPhotos = [];
+let currentAlbumId = null;
+let activeSession = null;
+let activeGridEngine = null;
+let sentinelObserver = null;
+let sentinelEl = null;
+let isAppendingBatch = false;
+
+function cleanupSentinel() {
+  if (sentinelObserver) {
+    sentinelObserver.disconnect();
+    sentinelObserver = null;
+  }
+  if (sentinelEl) {
+    sentinelEl.remove();
+    sentinelEl = null;
+  }
+  isAppendingBatch = false;
+}
 
 export async function renderAlbumGallery(albumId) {
   const container = document.getElementById('album-gallery-container');
@@ -16,7 +36,8 @@ export async function renderAlbumGallery(albumId) {
     return;
   }
 
-  // 1. Запрашиваем манифест конкретного альбома
+  cleanupSentinel();
+
   const albumData = await fetchAlbumManifest(albumId);
 
   if (!albumData || !albumData.photos || albumData.photos.length === 0) {
@@ -25,25 +46,21 @@ export async function renderAlbumGallery(albumId) {
     return;
   }
 
-  // 2. Обновляем хлебные крошки
   if (crumbTitle && albumData.catalog?.title) {
     crumbTitle.textContent = albumData.catalog.title.toUpperCase();
   }
 
-  // 3. Отдаём полные данные в Lightbox
   setLightboxPhotos(albumData.photos);
 
-  // 4. Формируем массив для Bento-движка с флагом ориентации
+  currentAlbumId = albumId;
   cachedPhotos = albumData.photos.map((item, index) => ({
     ...item,
     originalIndex: index,
     isPortrait: item.isPortrait ?? (item.type === 'portrait')
   }));
 
-  // 5. Строим сетку
-  buildSmartBentoGallery(cachedPhotos);
+  buildSmartBentoGallery(cachedPhotos, currentAlbumId);
 
-  // 6. Запускаем виртуализатор VRAM на следующем кадре
   requestAnimationFrame(() => {
     setTimeout(() => {
       initChunkVirtualizer('album-gallery-container');
@@ -51,23 +68,88 @@ export async function renderAlbumGallery(albumId) {
   });
 }
 
-function buildSmartBentoGallery(photos, albumId) {
+function appendNextBatch(container) {
+  if (!activeGridEngine || !activeSession || activeSession.done || isAppendingBatch) {
+    return false;
+  }
+
+  isAppendingBatch = true;
+
+  try {
+    const { html, done } = activeGridEngine.renderBatch(activeSession, BATCH_SIZE);
+
+    if (html) {
+      container.insertAdjacentHTML('beforeend', html);
+      // Переподключаем виртуализатор к обновлённому списку карточек
+      initChunkVirtualizer('album-gallery-container');
+    }
+
+    if (done) {
+      cleanupSentinel();
+      return false;
+    }
+
+    return true;
+  } finally {
+    isAppendingBatch = false;
+  }
+}
+
+function setupSentinel(container) {
+  cleanupSentinel();
+
+  if (!activeSession || activeSession.done) return;
+
+  sentinelEl = document.createElement('div');
+  sentinelEl.id = 'bento-batch-sentinel';
+  sentinelEl.style.cssText = 'width: 100%; height: 1px; pointer-events: none;';
+  container.after(sentinelEl);
+
+  sentinelObserver = new IntersectionObserver(
+    (entries) => {
+      const entry = entries[0];
+      if (!entry || !entry.isIntersecting) return;
+
+      const hasMore = appendNextBatch(container);
+      if (!hasMore) {
+        cleanupSentinel();
+      }
+    },
+    {
+      root: null,
+      // Небольшой запас снизу, чтобы следующая пачка подтягивалась до упора в дно
+      rootMargin: '300px 0px',
+      threshold: 0
+    }
+  );
+
+  sentinelObserver.observe(sentinelEl);
+}
+
+function buildSmartBentoGallery(photos, albumId = 'bento-default-session') {
   const container = document.getElementById('album-gallery-container');
   if (!container || !photos || photos.length === 0) return;
 
+  cleanupSentinel();
   container.innerHTML = '';
-  
-  // Передаём albumId для фиксированного сида LCG (чтобы паттерн сетки не "прыгал" при перезагрузке)
-  const gridEngine = new GridEngine(albumId);
+
   const isMobile = window.innerWidth < 768;
+  activeGridEngine = new GridEngine(albumId);
+  activeSession = activeGridEngine.createSession(photos, isMobile);
 
-  // 1. Генерируем полный HTML со скелетами
-  const fullHtml = gridEngine.generateFullGrid(photos, isMobile);
+  // Рендерим стартовую пачку из 20 карточек и останавливаемся до скролла к сентинелу
+  const { html, done } = activeGridEngine.renderBatch(activeSession, BATCH_SIZE);
+  if (html) {
+    container.innerHTML = html;
+  }
 
-  // 2. Вставляем ВСЕ скелетоны альбома в DOM сразу
-  container.innerHTML = fullHtml;
   initLightboxEvents();
+
+  if (!done) {
+    setupSentinel(container);
+  }
 }
+
 export function waitForFirstImages(count = 4) {
   const container = document.getElementById('album-gallery-container');
   if (!container) return Promise.resolve();
@@ -93,13 +175,13 @@ let resizeTimeout;
 
 window.addEventListener('resize', () => {
   if (window.innerWidth === lastWindowWidth) return;
-  
+
   lastWindowWidth = window.innerWidth;
 
   clearTimeout(resizeTimeout);
   resizeTimeout = setTimeout(() => {
     if (cachedPhotos.length > 0) {
-      buildSmartBentoGallery(cachedPhotos);
+      buildSmartBentoGallery(cachedPhotos, currentAlbumId);
       initChunkVirtualizer('album-gallery-container');
     }
   }, 150);
