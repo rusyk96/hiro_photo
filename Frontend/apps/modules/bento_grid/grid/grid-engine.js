@@ -31,6 +31,42 @@ export class GridEngine {
   }
 
   /**
+   * Снимок состояния сессии для чекпоинтов при навигации по альбому
+   */
+  cloneSessionSnapshot(session) {
+    return {
+      items: session.items,
+      isMobile: session.isMobile,
+      cursor: session.cursor,
+      done: session.done,
+      isFirstRow: session.isFirstRow,
+      lastPreset: session.lastPreset,
+      currentSeed: session.currentSeed,
+      landscapes: session.landscapes.slice(),
+      portraits: session.portraits.slice()
+    };
+  }
+
+  /**
+   * Докручивает сессию до targetCursor, опционально сохраняя чекпоинты по шагу
+   */
+  advanceTo(session, targetCursor, batchSize = 20, checkpointStep = 100, checkpoints = null) {
+    if (!session || session.done) return session;
+
+    while (!session.done && session.cursor < targetCursor) {
+      const prevCp = Math.floor(session.cursor / checkpointStep);
+      this.renderBatch(session, batchSize);
+      const nextCp = Math.floor(session.cursor / checkpointStep);
+
+      if (Array.isArray(checkpoints) && nextCp > prevCp && !checkpoints[nextCp]) {
+        checkpoints[nextCp] = this.cloneSessionSnapshot(session);
+      }
+    }
+
+    return session;
+  }
+
+  /**
    * Рендерит следующую пачку карточек (по умолчанию 20 шт.)
    * @returns {{ html: string, done: boolean, count: number }}
    */
@@ -49,9 +85,10 @@ export class GridEngine {
       return { html: '', done: true, count: 0 };
     }
 
-    // Докидываем новую порцию кадров в локальные очереди сессии
     for (let i = 0; i < slice.length; i++) {
-      const entry = { ...slice[i], originalIndex: start + i };
+      const raw = slice[i];
+      const originalIndex = Number.isFinite(raw?.originalIndex) ? raw.originalIndex : start + i;
+      const entry = { ...raw, originalIndex };
       if (entry.isPortrait) {
         session.portraits.push(entry);
       } else {
@@ -83,7 +120,7 @@ export class GridEngine {
       session.isFirstRow = false;
 
       const afterCount = session.landscapes.length + session.portraits.length;
-      if (afterCount >= beforeCount) break; // Защита от зацикливания, если пресет не забрал элементы
+      if (afterCount >= beforeCount) break;
     }
 
     session.currentSeed = this.currentSeed;
@@ -112,11 +149,17 @@ export class GridEngine {
     this.lastPreset = null;
 
     const landscapes = items
-      .map((item, originalIndex) => ({ ...item, originalIndex }))
+      .map((item, idx) => ({
+        ...item,
+        originalIndex: Number.isFinite(item?.originalIndex) ? item.originalIndex : idx
+      }))
       .filter((item) => !item.isPortrait);
 
     const portraits = items
-      .map((item, originalIndex) => ({ ...item, originalIndex }))
+      .map((item, idx) => ({
+        ...item,
+        originalIndex: Number.isFinite(item?.originalIndex) ? item.originalIndex : idx
+      }))
       .filter((item) => item.isPortrait);
 
     const rowsHtml = [];
@@ -147,7 +190,6 @@ export class GridEngine {
     const total = landscapes.length + portraits.length;
     if (total === 0) return null;
 
-    // Главный Hero-кадр на самом первом ряду
     if (isFirstRow && landscapes.length > 0) {
       if (!portraits.length || landscapes[0].originalIndex < portraits[0].originalIndex) {
         const hero = landscapes.splice(0, 1)[0];
@@ -179,7 +221,6 @@ export class GridEngine {
       return presetsMap[selected](landscapes, portraits);
     }
 
-    // Остаток добираем в tail только в финальном батче, чтобы не резать неполные ряды посреди скролла
     if (allowTail) {
       return this._renderTail(landscapes, portraits);
     }
@@ -226,3 +267,4 @@ export class GridEngine {
     return Math.floor((this.currentSeed / 4294967296) * max);
   }
 }
+

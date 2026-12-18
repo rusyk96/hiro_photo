@@ -10,6 +10,7 @@
 .gallery-grid {
   display: flex;
   flex-direction: column;
+  align-items: stretch;
   gap: 20px;
   width: 100%;
   max-width: 1440px;
@@ -18,13 +19,33 @@
   box-sizing: border-box;
 }
 
-@media (max-width: 768px) {
-  #album-gallery-container,
-  .gallery-grid {
-    gap: 12px !important;
-    padding: 0 12px !important;
+.bento-chunk {
+  display: flex;
+  flex-direction: column;
+  gap: var(--grid-gap, 20px);
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+}
+
+/* 🎯 1.5. СКЕЛЕТОН ВСЕГО ЧАНКА (виден сразу по всей высоте альбома) */
+.bento-chunk.is-skeleton {
+  position: relative;
+  border-radius: 16px;
+  background-color: #121212;
+  animation: bento-pulse 1.8s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+  contain: layout paint;
+  overflow: hidden;
+  transform: translateZ(0);
+}
+
+
+@media (max-width: 767.98px) {
+  .bento-chunk {
+    gap: 12px;
   }
 }
+
 
 /* 🎯 2. КАРТОЧКА-СКЕЛЕТОН (Вечный фундамент) */
 .gallery-card {
@@ -232,4 +253,48 @@
   50% {
     background-color: #1e1e1e;
   }
+}
+
+/* 🎯 6. НАВИГАЦИЯ ПО АЛЬБОМУ (Скраббер + счётчик) */
+.bento-nav-bar {
+  position: sticky;
+  bottom: 16px;
+  z-index: 9999;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  max-width: 420px;
+  margin: 16px auto 0;
+  padding: 10px 18px;
+  border-radius: 999px;
+  color: rgb(19, 19, 19);
+  font-size: 13px;
+  box-sizing: border-box;
+
+  /* Универсальная дымка: одинаково работает в Chrome и Safari */
+  background:
+    radial-gradient(
+      ellipse 70% 120% at 50% 50%,
+      rgba(237, 231, 228, 0.88) 0%,
+      rgba(237, 231, 228, 0.62) 60%,
+      rgba(237, 231, 228, 0) 100%
+    );
+  box-shadow: 0 8px 28px rgba(237, 231, 228, 0.45);
+
+  /* Лёгкий стекло-эффект поверх, если браузер его поддерживает */
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+}
+
+
+.bento-scrubber {
+  flex: 1;
+  accent-color: #191919;
+  cursor: pointer;
+}
+
+.bento-nav-indicator {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  color: rgb(82, 82, 82);
 }

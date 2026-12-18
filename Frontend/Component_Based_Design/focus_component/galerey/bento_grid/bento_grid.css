@@ -5,9 +5,10 @@
 /* Базовый атомный сетка-ряд (Desktop 12 cols) */
 .bento-atom-grid {
   display: grid;
-  grid-template-columns: repeat(12, 1fr);
+  grid-template-columns: repeat(12, minmax(0, 1fr));
   gap: var(--grid-gap, 20px);
   width: 100%;
+  min-width: 0;
   box-sizing: border-box;
   align-items: stretch;
 }
@@ -16,16 +17,19 @@
 .atom-hl {
   grid-column: span 8;
   width: 100%;
+  min-width: 0;
 }
 
 .atom-vl {
   grid-column: span 6;
   width: 100%;
+  min-width: 0;
 }
 
 .atom-vs {
   grid-column: span 4;
   width: 100%;
+  min-width: 0;
 }
 
 /* 🎯 СТОПКА ИЗ 2-х МАЛЫХ ГОРИЗОНТАЛЕЙ */
@@ -35,23 +39,34 @@
   flex-direction: column;
   gap: var(--grid-gap, 20px);
   height: 100%;
+  min-width: 0;
 }
 
 .hs-stack .atom-hs {
-  flex: 1;
+  flex: 1 1 0;
   width: 100%;
+  min-width: 0;
 }
 
 /* Геометрия держателей */
-.atom-hl .gallery-card, .atom-hs .gallery-card { aspect-ratio: 16 / 10; }
-.atom-vl .gallery-card, .atom-vs .gallery-card { aspect-ratio: 3 / 4; }
+.atom-hl .gallery-card,
+.atom-hs .gallery-card {
+  aspect-ratio: 16 / 10;
+}
+
+.atom-vl .gallery-card,
+.atom-vs .gallery-card {
+  aspect-ratio: 3 / 4;
+}
 
 /* Скелетон по умолчанию */
 .gallery-card {
   position: relative;
-  background-color: #121212; /* Цвет скелетона до загрузки */
+  background-color: #121212;
   overflow: hidden;
   width: 100%;
+  max-width: 100%;
+  min-width: 0;
   height: 100%;
 }
 
@@ -72,12 +87,13 @@
    BENTO MOBILE GRID (2 Columns Layout)
    ========================================================================== */
 
-@media (max-width: 768px) {
+@media (max-width: 767.98px) {
   .bento-atom-grid {
     display: grid !important;
-    grid-template-columns: repeat(2, 1fr) !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
     gap: 12px !important;
     width: 100% !important;
+    min-width: 0 !important;
     box-sizing: border-box !important;
     align-items: stretch !important;
   }
@@ -90,12 +106,14 @@
     gap: 12px !important;
     height: 100% !important;
     width: 100% !important;
+    min-width: 0 !important;
   }
 
   .hs-stack .atom-hs {
-    flex: 1 !important;
+    flex: 1 1 0 !important;
     width: 100% !important;
     height: 100% !important;
+    min-width: 0 !important;
   }
 
   /* На мобилке карточки внутри HS-стопки идеально разжимаются */
@@ -108,11 +126,13 @@
   .atom-hl {
     grid-column: span 2 !important;
     width: 100% !important;
+    min-width: 0 !important;
   }
 
   .atom-vs {
     grid-column: span 1 !important;
     width: 100% !important;
+    min-width: 0 !important;
   }
 
   /* Хвост альбома */

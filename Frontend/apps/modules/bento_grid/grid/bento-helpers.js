@@ -1,5 +1,26 @@
 // bento-helpers.js
 
+function escapeAttr(value) {
+  return String(value ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;');
+}
+
+export function releaseChunkImages(chunkEl) {
+  if (!chunkEl) return;
+  chunkEl.querySelectorAll('img.gallery-img').forEach((img) => {
+    if (typeof img.getAnimations === 'function') {
+      img.getAnimations().forEach((anim) => anim.cancel());
+    }
+    img.onload = null;
+    img.onerror = null;
+    img.removeAttribute('src');
+  });
+}
+
 export function createCardHtml(photoObj) {
   if (!photoObj) return '';
 
