@@ -43,5 +43,14 @@
     "subtitle" : "Фестиваль",
     "title" : "IDOL FEST",
     "category": "festival"
+},
+  {
+    "hero_url" : "https://raw.githubusercontent.com/rusyk96/kitzamarketz/main/webp_thumb/kitsamarketz_016.webp",
+    "id" : "kitzamarketz",
+    "manifest_url" : "https://raw.githubusercontent.com/rusyk96/kitzamarketz/main/manifest.json",
+    "status" : "active",
+    "subtitle" : "Фестиваль",
+    "title" : "КИЦА ЗИМНЯЯ",
+    "category": "festival"
 }
 ]
